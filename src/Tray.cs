@@ -5,15 +5,15 @@ using Microsoft.Win32;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
-[assembly:AssemblyFileVersion("1.0.0.0")]
-[assembly:AssemblyVersion("1.0.0.0")]
-[assembly:AssemblyInformationalVersion("1.0")]
+[assembly:AssemblyFileVersion("1.1.0.0")]
+[assembly:AssemblyVersion("1.1.0.0")]
+[assembly:AssemblyInformationalVersion("1.1.0")]
 [assembly:AssemblyCopyright("Copyright (c) 2026 Lucky-bees")]
-[assembly:AssemblyProduct("mibattety")]
-[assembly:AssemblyTitle("mibattety")]
+[assembly:AssemblyProduct("mibattery")]
+[assembly:AssemblyTitle("mibattery")]
 
-partial class Mibattety {
- const string host="mibattety.Tray.3120.v3", title="mibattety";
+partial class Mibattery {
+ const string host="mibattery.Tray.3120.v3", title="mibattery";
  const int Notify=0x8101,OpenPanel=0x8102,Refresh=0x8103;
  const uint TIMER=0x113;
  static IntPtr handle,orig,icon;
@@ -65,8 +65,9 @@ partial class Mibattety {
   if(testing)return;
   var data=new TrayData();data.size=Marshal.SizeOf(data);data.uid=1;data.hwnd=handle;
   data.flags=7;data.hicon=icon;data.msg=Notify;
-  data.tip="mibattety · "+(warning!=""?warning:mask==0?"待机":Power()==60?"电池供电":"已接通电源");
-  if(warning!="" && warning!=lastWarning && op==1){data.flags|=16;data.heading="mibattety";data.info=warning;data.infoFlags=2;}
+  data.tip="mibattery · "+(warning!=""?warning:mask==0?"待机":Power()==60?"电池供电":"已接通电源");
+  if(installed && care && warning=="")data.tip+=" · "+careText;
+  if(warning!="" && warning!=lastWarning && op==1){data.flags|=16;data.heading="mibattery";data.info=warning;data.infoFlags=2;}
   lastWarning=warning;
   if(!Shell_NotifyIcon(op,ref data) && op==1)Shell_NotifyIcon(0,ref data);
  }
@@ -106,6 +107,7 @@ partial class Mibattety {
   if(ending)return;
   ending=true;
   if(!testing){
+   EndCare();
    var w=FindWindow(null,title);
    if(w!=IntPtr.Zero)PostMessage(w,0x10,IntPtr.Zero,IntPtr.Zero);
    Adjust(false,true);
@@ -116,7 +118,10 @@ partial class Mibattety {
   IntPtr m=CreatePopupMenu();
   string cmd="\""+Exe+"\" /tray";
   bool enabled=cmd.Equals(Registry.GetValue(@"HKEY_CURRENT_USER\"+autostart,autoName,null));
-  AppendMenu(m,0,1,"打开 mibattety");
+  AppendMenu(m,0,1,"打开 mibattery");
+  AppendMenu(m,0x800,0,null);
+  AppendMenu(m,!installed || !care || (!once && Power()!=120)?3u:0u,6,once?"取消临时充满，恢复 80%":"临时充满至 100%（拔电恢复）");
+  AppendMenu(m,0x800,0,null);
   AppendMenu(m,enabled?8u:0u,2,"开机自启");
   AppendMenu(m,0,3,"Windows 电源设置");
   AppendMenu(m,0,4,"高级显示设置");
@@ -126,6 +131,7 @@ partial class Mibattety {
   int n=TrackPopupMenu(m,0x182,(int)xy,(int)(xy>>32),0,handle,IntPtr.Zero);
   DestroyMenu(m);PostMessage(handle,0,IntPtr.Zero,IntPtr.Zero);
   if(n==1)Open();
+  if(n==6)ToggleOnce();
   if(n==2)using(var k=Registry.CurrentUser.CreateSubKey(autostart)){
    if(enabled)k.DeleteValue(autoName,false);else k.SetValue(autoName,cmd);
   }
@@ -141,25 +147,31 @@ partial class Mibattety {
    }
    if(m==OpenPanel && !testing){Open();return IntPtr.Zero;}
    if(m==Refresh){Adjust(true,false);return IntPtr.Zero;}
-   if(m==0x16 && a!=IntPtr.Zero){ending=true;Icon(2);PostQuitMessage(0);return IntPtr.Zero;}if(m==0x10){Stop();return IntPtr.Zero;}
+   if(m==CareDone && !testing){FinishCare((int)a,(int)b);return IntPtr.Zero;}
+   if(m==CareInstalled && !testing){installed=Ready();ToggleCare(true);return IntPtr.Zero;}
+   if(m==CareToggle && !testing){ToggleCare(a!=IntPtr.Zero);return IntPtr.Zero;}
+   if(m==0x16 && a!=IntPtr.Zero){ending=true;EndCare();Icon(2);PostQuitMessage(0);return IntPtr.Zero;}if(m==0x10){Stop();return IntPtr.Zero;}
    if(m==0x11)return new IntPtr(1);
    if(m==0x218 || m==0x7e){
+    if(m==0x218)SourceEvent(a,b);
     if(m==0x7e || (int)a==18 || (int)a==7)forceCheck=true;
     SetTimer(h,(IntPtr)1,850,IntPtr.Zero);return new IntPtr(1);
    }
    if(m==TIMER){
     KillTimer(h,a);
+    if((int)a==5 && !testing){if(!installed && Ready()){installed=true;QueueCare();}return IntPtr.Zero;}
+    if((int)a==3 || (int)a==4){QueueCare((int)a==4);return IntPtr.Zero;}
     if((int)a==2 && testing)Stop();else Adjust(false,false);
     return IntPtr.Zero;
    }
-  }catch(Exception e){Alert(h,e.Message,"mibattety",48);}
+  }catch(Exception e){Alert(h,e.Message,"mibattery",48);}
   return CallWindowProc(orig,h,m,a,b);
  }
  static void RunTray(bool hidden){
   bool first;
-  using(var mutex=new Mutex(true,testing?@"Local\mibattetyBench.3120":@"Local\XiaomiBookRefresh_3120_v1",out first)){
+  using(var mutex=new Mutex(true,testing?@"Local\mibatteryBench.3120":@"Local\XiaomiBookRefresh_3120_v1",out first)){
    if(!first){
-    if(!hidden && !Signal(OpenPanel))Alert(IntPtr.Zero,"请先从托盘退出旧版续航助手。","mibattety",48);
+    if(!hidden && !Signal(OpenPanel))Alert(IntPtr.Zero,"请先从托盘退出旧版续航助手。","mibattery",48);
     return;
    }
    handle=CreateWindowEx(0x80,"STATIC",testing?host+".bench":host,0x80000000,0,0,0,0,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero);
@@ -169,6 +181,7 @@ partial class Mibattety {
    taskbar=RegisterWindowMessage("TaskbarCreated");
    ExtractIconEx(Exe,0,IntPtr.Zero,out icon,1);
    Icon(0);string issue="";if(!testing)try{ResumePreferences();}catch(Exception e){issue=e.Message;}Adjust(true,false);if(issue!=""){warning="设置恢复异常，请打开面板检查。";Icon(1);}
+   if(!testing)InitCare();
    if(!hidden)Open();
    if(testing)SetTimer(handle,(IntPtr)2,10000,IntPtr.Zero);
    var buffer=Marshal.AllocHGlobal(96);
@@ -182,6 +195,6 @@ partial class Mibattety {
    if(arg=="/panel" || arg=="/preview" || arg=="/light" || arg=="/check" || arg=="/scan" || arg=="/uitest"){Panel(args);return;}
    testing=arg=="/bench";
    RunTray(arg=="/tray" || testing);
-  }catch(Exception e){if(args.Length==2)File.WriteAllText(args[1]+".error",e.ToString());else Alert(IntPtr.Zero,e.Message,"mibattety",48);}
+  }catch(Exception e){if(args.Length==2)File.WriteAllText(args[1]+".error",e.ToString());else Alert(IntPtr.Zero,e.Message,"mibattery",48);}
  }
 }

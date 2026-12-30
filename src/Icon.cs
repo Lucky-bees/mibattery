@@ -50,7 +50,7 @@ class IconMaker {
   using(var img=Master()){
    using(var mark=Resize(img,128))mark.Save("Mark.png",ImageFormat.Png);
    int[] sizes={16,20,24,32,40,48,64,96,128,256};
-   using(var bw=new BinaryWriter(File.Create("mibattety.ico"))){
+   using(var bw=new BinaryWriter(File.Create("mibattery.ico"))){
     bw.Write((short)0);bw.Write((short)1);bw.Write((short)sizes.Length);
     int offset=6+16*sizes.Length;using(var blob=new MemoryStream()){
      foreach(int n in sizes)using(var mip=Resize(img,n)){

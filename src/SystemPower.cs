@@ -4,7 +4,7 @@ using System.Management;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
-partial class Mibattety {
+partial class Mibattery {
  [DllImport("user32.dll")] static extern int GetDisplayConfigBufferSizes(int flags,out uint paths,out uint modes);
  [DllImport("user32.dll")] static extern int QueryDisplayConfig(int flags,ref uint paths,[Out] byte[] p,ref uint modes,[Out] byte[] m,IntPtr topology);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool EnumDisplaySettings(string name,int mode,[In,Out] byte[] dm);
@@ -57,15 +57,16 @@ partial class Mibattety {
  }
 
  // Preferences are durable. Temporary state (e.g. original brightness) is separate.
- const string config=@"Software\mibattety";
+ const string config=@"Software\mibattery";
+ const string previousName="mibattety"; // v1.0
  const string autostart=@"Software\Microsoft\Windows\CurrentVersion\Run";
- const string autoName="mibattety";
+ const string autoName="mibattery";
  static string Exe { get {return System.Reflection.Assembly.GetExecutingAssembly().Location;} }
  static int Pref(string name,int fallback){
   try {object v=Registry.GetValue(@"HKEY_CURRENT_USER\"+config,name,null);if(v is int)return (int)v;}catch{}
   return fallback;
  }
- static string ProfilePath {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"mibattety","profile.txt");}}
+ static string ProfilePath {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"mibattery","profile.txt");}}
  sealed class Profile {
   public Guid plan;
   public int flags;
@@ -79,10 +80,14 @@ partial class Mibattety {
    for(int i=0;i<6;i++)if(!int.TryParse(vals[i],out fields[i]) || fields[i]<-1 || (i<2 && fields[i]>2))return null;
    return new Profile{plan=id,flags=f,fields=fields};
   }
-  public static Profile Read(){
+  public static Profile Read(bool previous=false){
    Profile p=null;
-   try{p=Parse(Registry.GetValue(@"HKEY_CURRENT_USER\"+config,"Profile",null) as string);}catch{}
-   if(p==null)try{p=Parse(File.ReadAllText(ProfilePath));}catch{}
+   string key=previous?@"Software\"+previousName:config;
+   try{p=Parse(Registry.GetValue(@"HKEY_CURRENT_USER\"+key,"Profile",null) as string);}catch{}
+   if(p==null)try{
+    string path=previous?Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),previousName,"profile.txt"):ProfilePath;
+    p=Parse(File.ReadAllText(path));
+   }catch{}
    return p;
   }
   public void Store(RegistryKey key){
@@ -99,7 +104,7 @@ partial class Mibattety {
   }
  }
  static int Flags(){
-  Profile p=Profile.Read();
+  Profile p=Profile.Read()??Profile.Read(true);
   if(p!=null)return p.flags;
   try{
    object old=Registry.GetValue(@"HKEY_CURRENT_USER\Software\BookPower14\V3","Flags",null);
@@ -110,6 +115,24 @@ partial class Mibattety {
  static void ResumePreferences(){
   Guid plan=Plan();int[] live=ReadOptions(plan);
   Profile p=Profile.Read();
+  if(p==null && (p=Profile.Read(true))!=null){
+   // Preserve v1.0 opt-outs and undo history before applying any defaults.
+   using(var k=Registry.CurrentUser.CreateSubKey(config))
+   using(var old=Registry.CurrentUser.OpenSubKey(@"Software\"+previousName)){
+    if(old!=null)foreach(string name in old.GetValueNames()){
+     Guid id;
+     if(name.StartsWith("Backup-",StringComparison.Ordinal) && Guid.TryParse(name.Substring(7),out id)){
+      string value=old.GetValue(name) as string;
+      if(value!=null)k.SetValue(HistoryKey(id),new History(value).ToString());
+     }
+     if(name=="Brightness" && (p.flags&2)!=0){
+      object v=old.GetValue(name);
+      if(v is int && (int)v>40 && (int)v<=100)k.SetValue(name,v);
+     }
+    }
+    p.Store(k);
+   }
+  }
   if(p==null){
    using(var k=Registry.CurrentUser.CreateSubKey(config))
    using(var old=Registry.CurrentUser.OpenSubKey(@"Software\BookPower14\V3")){

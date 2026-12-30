@@ -5,7 +5,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using System.Threading;
-partial class Mibattety {
+partial class Mibattery {
 
  [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
  struct ProcEntry {
@@ -134,7 +134,7 @@ partial class Mibattety {
  static bool Infrastructure(string name,string path){
   if(path.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows)+"\\",StringComparison.OrdinalIgnoreCase))return true;
   string n="|"+name.ToLowerInvariant()+"|";
-  const string skip="|mibattety|bookpower|bookpower3|explorer|shellexperiencehost|startmenuexperiencehost|textinputhost|applicationframehost|securityhealthsystray|securityhealthservice|msmpeng|msedgewebview2|searchhost|runtimebroker|ctfmon|sihost|dwm|taskhostw|widgets|widgetservice|microsoftstartfeedprovider|windowsappframeworkhost|windowssecurity|windowsdefender|securityhealthsystray|smartscreen|msmpeng|nissrv|mpdefendercoreservice|mssecurityapp|wsc_proxy|sense|mssecsrv|vmware-vmx|vmmem|shellexperiencehost|dllhost|taskmgr|vboxheadless|ctfmon|wetype_renderer|wetype_server|nvidia share|nvcontainer|igcc|igfxem|windowsdefender|securityhealthhost|";
+  const string skip="|mibattery|mibattety|bookpower|bookpower3|explorer|shellexperiencehost|startmenuexperiencehost|textinputhost|applicationframehost|securityhealthsystray|securityhealthservice|msmpeng|msedgewebview2|searchhost|runtimebroker|ctfmon|sihost|dwm|taskhostw|widgets|widgetservice|microsoftstartfeedprovider|windowsappframeworkhost|windowssecurity|windowsdefender|securityhealthsystray|smartscreen|msmpeng|nissrv|mpdefendercoreservice|mssecurityapp|wsc_proxy|sense|mssecsrv|vmware-vmx|vmmem|shellexperiencehost|dllhost|taskmgr|vboxheadless|ctfmon|wetype_renderer|wetype_server|nvidia share|nvcontainer|igcc|igfxem|windowsdefender|securityhealthhost|";
   if(skip.Contains(n)||string.Equals(path,Exe,StringComparison.OrdinalIgnoreCase))return true;
   string s=path.ToLowerInvariant();
   foreach(string pattern in new[]{@"\windows defender",@"\microsoft defender",@"\eset\",@"\avast software\",@"\bitdefender\",@"\symantec\",@"\360totalsecurity\",@"\crowdstrike\",@"\malwarebytes\",@"\tencent\wetype\",@"\windows security",@"\microsoft.sechealthui_",@"\windowsapps\microsoftwindows.",@"\windowsapps\microsoft.start",@"\antivirus\",@"\360safe\",@"\huorong\",@"\windows kits\",@"\intel\driver",@"\nvidia corporation\",@"\realtek\",@"\driverstore\",@"\kaspersky",@"\windowsapps\microsoft.windows.shellexperiencehost"})if(s.Contains(pattern))return true;

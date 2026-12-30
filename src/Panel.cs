@@ -11,7 +11,7 @@ using System.Threading;
 using System.Collections.Generic;
 using System.Windows.Interop;
 using System.Windows.Shapes;
-partial class Mibattety {
+partial class Mibattery {
  static Window w;
  static Guid planId;
  static int[] loaded;
@@ -77,12 +77,12 @@ partial class Mibattety {
  }
  static void Save(bool undo){
   try{
-   if(loading)return;if(Tray()==IntPtr.Zero)throw new Exception("托盘已退出，请重新启动 mibattety");
-   if(undo && MessageBox.Show(w,"恢复本程序改动前的电源设置，并关闭四个自动调节开关？","恢复原设置",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+   if(loading)return;if(Tray()==IntPtr.Zero)throw new Exception("托盘已退出，请重新启动 mibattery");
+   if(undo && MessageBox.Show(w,"恢复原电源设置并关闭四项自动调节？养护充电单独管理，不受影响。","恢复原设置",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
    int flags=undo?0:ModeFlags();int[] wanted=Wanted(undo,flags);
    if(!undo)for(int i=2;i<=3;i++){
     if(wanted[i+2]>0 && wanted[i]>wanted[i+2] && (wanted[i]!=loaded[i] || wanted[i+2]!=loaded[i+2])){
-     if(MessageBox.Show(w,"睡眠时间比熄屏时间早，电脑会先睡眠。继续保存吗？","mibattety",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes){LoadOptions(false);return;}
+     if(MessageBox.Show(w,"睡眠时间比熄屏时间早，电脑会先睡眠。继续保存吗？","mibattery",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes){LoadOptions(false);return;}
      break;
     }
    }
@@ -90,9 +90,10 @@ partial class Mibattety {
    bool sent=Signal(Refresh);
    if(undo)LoadOptions(false);else{loaded=ReadOptions(planId);UpdateStatus();}
    Note(!sent?"已保存，请重启托盘。":undo?"已恢复原设置，自动调节已关闭。":"已自动保存");
-  }catch(Exception e){try{LoadOptions(false);}catch{loading=false;} Note("本次修改未保存");MessageBox.Show(w,e.Message,"mibattety");}
+  }catch(Exception e){try{LoadOptions(false);}catch{loading=false;} Note("本次修改未保存");MessageBox.Show(w,e.Message,"mibattery");}
  }
  static void UpdateStatus(){
+  CarePanel();
   byte[] data=new byte[12];
   if(!GetSystemPowerStatus(data))return;
   int p=Target(data[0]),hz=Current();
@@ -117,7 +118,7 @@ partial class Mibattety {
   bar.ToolTip=level>100?"暂时无法读取电量":"剩余电量 "+level+"%";
  }
  static BitmapImage Asset(string file){
-  using(var s=typeof(Mibattety).Assembly.GetManifestResourceStream(file)){
+  using(var s=typeof(Mibattery).Assembly.GetManifestResourceStream(file)){
    var image=new BitmapImage();image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;image.StreamSource=s;image.EndInit();image.Freeze();return image;
   }
  }
@@ -220,10 +221,10 @@ partial class Mibattety {
   if(arg=="/check"){Guid p=Plan();File.WriteAllText(args[1],p+" "+string.Join(",",ReadOptions(p))+" Hz="+Current()+" AC/DC="+Power());return;}
   if(arg=="/scan"){File.WriteAllText(args[1],System.Threading.Tasks.Task.Run(()=>Describe(Candidates())).GetAwaiter().GetResult());return;}
   bool first;
-  using(var mutex=new Mutex(true,arg=="/panel"?@"Local\Mibattety.Panel.3":@"Local\Mibattety.Test."+Guid.NewGuid(),out first)){
+  using(var mutex=new Mutex(true,arg=="/panel"?@"Local\Mibattery.Panel.3":@"Local\Mibattery.Test."+Guid.NewGuid(),out first)){
    if(!first)return;
    var app=new Application();
-   using(var stream=typeof(Mibattety).Assembly.GetManifestResourceStream("Panel.xaml"))w=(Window)System.Windows.Markup.XamlReader.Load(stream);
+   using(var stream=typeof(Mibattery).Assembly.GetManifestResourceStream("Panel.xaml"))w=(Window)System.Windows.Markup.XamlReader.Load(stream);
    if(arg=="/light")pickTheme=1;
    if(arg=="/preview")pickTheme=0;
    var mark=Asset("Mark.png");El<Image>("logo").Source=mark;w.Icon=mark;
@@ -236,6 +237,7 @@ partial class Mibattety {
    El<Button>("close").Click+=delegate{w.Close();};
 
    El<Button>("undo").Click+=delegate{Save(true);};
+   El<CheckBox>("care").Click+=delegate{ClickCare();};
    El<Button>("clean").Click+=delegate{Cleanup();};
    El<Button>("clean").PreviewMouseRightButtonUp+=delegate(object sender,System.Windows.Input.MouseButtonEventArgs e){e.Handled=true;Cleanup();};
    El<Button>("cancel").Click+=delegate{CancelEnd();};
